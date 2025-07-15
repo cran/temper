@@ -1,0 +1,11 @@
+2511746bb450622e7e6fe8e1cf46feb8 *DESCRIPTION
+e6a8deb00fc3aa93514c211f8153ad38 *NAMESPACE
+f67d9815dc9f82df9f8b4909e408b5f6 *NEWS.md
+26ee1d679b56e6097ae87ce03ba2a237 *R/data.R
+160132bbfb5b53de4541ca62d4fccd4c *R/main.R
+bbe3419e5aa8037fc9effc45f02a507f *R/temper.R
+6ca083990bcce11062effb0e373b80bc *data/dummy_set.rda
+29e0c03f29b6e3497b534c28ae3eb4ab *man/dummy_set.Rd
+47271a9b8072b9c46ddd50d6d3bdd031 *man/temper.Rd
+91dac59b65e450d6ededccf4dcb3f5e7 *tests/testthat.R
+e740f5e46dba292de57bb909f4bdc5ff *tests/testthat/test-main.R
