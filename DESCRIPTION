@@ -1,7 +1,7 @@
 Package: temper
 Type: Package
 Title: Temporal Encoder-Masked Probabilistic Ensemble Regressor
-Version: 1.1.0
+Version: 1.1.1
 Authors@R: c(person("Giancarlo", "Vercellino", role = c("aut", "cre", "cph"), email = "giancarlo.vercellino@gmail.com"))
 Maintainer: Giancarlo Vercellino <giancarlo.vercellino@gmail.com>
 Description: Implements a probabilistic ensemble time-series forecaster that combines an auto-encoder with a neural decision forest whose split variables are learned through a differentiable feature-mask layer. Functions are written with 'torch' tensors and provide CRPS (Continuous Ranked Probability Scores) training plus mixture-distribution post-processing.
@@ -16,7 +16,7 @@ Suggests: knitr, testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Depends: R (>= 4.1.0)
 NeedsCompilation: no
-Packaged: 2025-08-18 10:55:44 UTC; gianc
+Packaged: 2026-07-16 04:51:23 UTC; gianc
 Author: Giancarlo Vercellino [aut, cre, cph]
 Repository: CRAN
-Date/Publication: 2025-08-18 11:20:02 UTC
+Date/Publication: 2026-07-16 08:00:02 UTC

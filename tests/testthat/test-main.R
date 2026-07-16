@@ -2,12 +2,27 @@
 library(testthat)
 library(temper)
 
+has_working_torch <- function() {
+  if (!requireNamespace("torch", quietly = TRUE)) return(FALSE)
+  tryCatch({
+    torch::torch_tensor(1)$item()
+    TRUE
+  }, error = function(e) FALSE)
+}
+
+skip_if_no_working_torch <- function() {
+  testthat::skip_if_not_installed("torch")
+  testthat::skip_if_not(
+    has_working_torch(),
+    "Skipping because torch runtime/Lantern is unavailable."
+  )
+}
+
 set.seed(42)
 
 ## 1 ─ Structure --------------------------------------------------------------
 test_that("temper returns all expected components", {
-  skip_on_cran()
-  skip_if_not_installed("torch")
+  skip_if_no_working_torch()
 
   torch_manual_seed(666)
   torch_set_num_threads(1)
@@ -31,14 +46,13 @@ test_that("temper returns all expected components", {
                ignore.order = TRUE)
 
   expect_length(fit$pred_funs, 2)
-  expect_identical(class(fit$plot), c("gg", "ggplot"))
+  expect_identical(class(fit$plot), c("ggplot2::ggplot", "ggplot", "ggplot2::gg", "S7_object", "gg"))
   expect_identical(class(fit$time_log)[1], "Period")
 })
 
 ## 2 ─ Reproducibility --------------------------------------------------------
 test_that("temper is deterministic given the same seed", {
-  skip_on_cran()
-  skip_if_not_installed("torch")
+  skip_if_no_working_torch()
 
   torch_manual_seed(666)
   torch_set_num_threads(1)
@@ -59,8 +73,7 @@ test_that("temper is deterministic given the same seed", {
 
 ## 3 ─ Date handling ----------------------------------------------------------
 test_that("temper accepts an explicit Date index", {
-  skip_on_cran()
-  skip_if_not_installed("torch")
+  skip_if_no_working_torch()
 
   torch_manual_seed(666)
   torch_set_num_threads(1)

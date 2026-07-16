@@ -34,7 +34,17 @@
 #'
 #'
 #' @examples
-#' \donttest{
+#'
+#'.has_working_torch <- function() {
+#'   if (!requireNamespace("torch", quietly = TRUE)) return(FALSE)
+#'   tryCatch({
+#'     torch::torch_tensor(1)$item()
+#'     TRUE
+#'   }, error = function(e) FALSE)
+#' }
+#'
+#' if (.has_working_torch()) {
+#'
 #' set.seed(2025)
 #' ts <- cumsum(rnorm(250))          # synthetic price series
 #' fit <- temper(ts, future = 3, past = 20, latent_dim = 5, epochs = 2)

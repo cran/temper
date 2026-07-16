@@ -1,11 +1,11 @@
-ccef938348c3a7af102a45ab86f868d3 *DESCRIPTION
+af43eb5febd4cd16ae8e6ed68ef8921e *DESCRIPTION
 2578490aadda1f821b24f070c680ffbe *NAMESPACE
-750bbc7105c183ac0fb0a03f07cc26bc *NEWS.md
+549a9b7eeef54f315c0f8418752d62c1 *NEWS.md
 26ee1d679b56e6097ae87ce03ba2a237 *R/data.R
-653e82de67d0c34720c56c169d9c2600 *R/main.R
+5de428f5dd05afde852b7e85437d39ca *R/main.R
 bbe3419e5aa8037fc9effc45f02a507f *R/temper.R
 6ca083990bcce11062effb0e373b80bc *data/dummy_set.rda
 29e0c03f29b6e3497b534c28ae3eb4ab *man/dummy_set.Rd
-47271a9b8072b9c46ddd50d6d3bdd031 *man/temper.Rd
+a7867cb8abaaea4b32d8f4a46f45bbae *man/temper.Rd
 91dac59b65e450d6ededccf4dcb3f5e7 *tests/testthat.R
-e740f5e46dba292de57bb909f4bdc5ff *tests/testthat/test-main.R
+a8252f6b55fd0c6883e326f304468006 *tests/testthat/test-main.R
