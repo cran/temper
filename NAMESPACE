@@ -5,26 +5,32 @@ import(ggplot2)
 import(purrr)
 import(torch)
 importFrom(imputeTS,na_kalman)
-importFrom(lubridate,period)
-importFrom(lubridate,seconds_to_period)
+importFrom(lubridate,
+  period,
+  seconds_to_period
+)
 importFrom(scales,number)
-importFrom(stats,approxfun)
-importFrom(stats,bw.nrd)
-importFrom(stats,bw.nrd0)
-importFrom(stats,coef)
-importFrom(stats,dnorm)
-importFrom(stats,dunif)
-importFrom(stats,fft)
-importFrom(stats,kmeans)
-importFrom(stats,median)
-importFrom(stats,pnorm)
-importFrom(stats,punif)
-importFrom(stats,quantile)
-importFrom(stats,qunif)
-importFrom(stats,rnorm)
-importFrom(stats,rt)
-importFrom(stats,runif)
-importFrom(stats,sd)
-importFrom(stats,splinefun)
-importFrom(utils,head)
-importFrom(utils,tail)
+importFrom(stats,
+  approxfun,
+  bw.nrd,
+  bw.nrd0,
+  coef,
+  dnorm,
+  dunif,
+  fft,
+  kmeans,
+  median,
+  pnorm,
+  punif,
+  quantile,
+  qunif,
+  rnorm,
+  rt,
+  runif,
+  sd,
+  splinefun
+)
+importFrom(utils,
+  head,
+  tail
+)

@@ -2,41 +2,59 @@
 % Please edit documentation in R/main.R, R/temper.R
 \docType{package}
 \name{temper}
-\alias{temper}
 \alias{temper-package}
+\alias{temper}
 \title{Temporal Encoder–Masked Probabilistic Ensemble Regressor}
 \usage{
 temper(
   ts,
   future,
-  past,
-  latent_dim,
+  past = 20,
+  latent_dim = 5,
   n_trees = 30,
   depth = 6,
   init_prob = 0.8,
   temperature = 0.5,
   n_bases = 10,
   train_rate = 0.7,
-  epochs = 30,
+  epochs = 60,
   optimizer = "adam",
   lr = 0.005,
-  batch = 32,
+  batch = 256,
   lambda_rec = 0.3,
-  patience = 15,
+  patience = 61,
   verbose = TRUE,
   alpha = 0.1,
   dates = NULL,
-  seed = 42
+  seed = 42,
+  transform = c("returns", "differences", "levels"),
+  standardize = FALSE,
+  loss_scale = c("transformed", "original"),
+  distribution = c("empirical", "mixture"),
+  normalize_loss = FALSE,
+  diagnostics = FALSE,
+  leaf_init_scale = 0.01,
+  encoder = c("autoencoder", "direct"),
+  predictors = NULL,
+  shrinkage = 1,
+  volatility_window = NULL,
+  calibration_history = NULL,
+  calibration_origin = NULL,
+  calibration_window = 100L,
+  calibration_min = 20L
 )
 }
 \arguments{
-\item{ts}{Numeric vector of length at least past + future. Represents the input time series in levels (not log-returns). Missing values are automatically imputed using na_kalman.}
+\item{ts}{Numeric vector with enough observations for training and chronological validation. Represents the input time series in levels (not log-returns). Interior and trailing missing values are filled from the last observed value; a leading missing value is not supported.
+The caller chooses the training history by the length of this vector;
+approximately 600 observations were used in the default configuration
+study. A 1,000-observation history may be useful for long horizons.}
 
 \item{future}{Integer \eqn{\geq 1}. Forecast horizon: the number of steps ahead to predict.}
 
-\item{past}{Integer \eqn{\geq 1}. Length of the sliding window used to feed the encoder.}
+\item{past}{Integer \eqn{\geq 1}. Length of the sliding window used to feed the encoder. Default: 20.}
 
-\item{latent_dim}{Integer \eqn{\geq 1}. Dimensionality of the autoencoder's latent bottleneck.}
+\item{latent_dim}{Integer \eqn{\geq 1}. Dimensionality of the autoencoder's latent bottleneck. Default: 5.}
 
 \item{n_trees}{Integer \eqn{\geq 1}. Number of trees in the neural decision forest ensemble. Usually in the range of 30 to 200. Default: 30.}
 
@@ -48,19 +66,19 @@ temper(
 
 \item{n_bases}{Integer \eqn{\geq 1}. Max numbers of bases for the Gaussian mixture. Default: 10.}
 
-\item{train_rate}{Numeric in \eqn{(0, 1)}. Proportion of samples allocated to the training set. The remaining samples form the validation set used for early stopping. Default: 0.7.}
+\item{train_rate}{Numeric in \eqn{(0, 1)}. Approximate proportion of windows allocated to training. Later windows form the validation set used for early stopping, with a gap to prevent training targets extending past the first validation forecast origin. Default: 0.7.}
 
-\item{epochs}{Positive integer. Maximum number of training epochs. Have a look at the loss plot to decide the right number of epochs. Default: 30.}
+\item{epochs}{Positive integer. Maximum number of training epochs. Have a look at the loss plot to decide the right number of epochs. Default: 60.}
 
 \item{optimizer}{Character string. Optimizer to use for training (adam, adamw, sgd, rprop, rmsprop, adagrad, asgd, adadelta). Default: adam.}
 
 \item{lr}{Positive numeric. Learning rate for the optimizer. Default: 0.005.}
 
-\item{batch}{Positive integer. Mini-batch size used during training. Default: 32.}
+\item{batch}{Positive integer. Mini-batch size used during training. Default: 256.}
 
 \item{lambda_rec}{Non-negative numeric. Weight applied to the reconstruction loss relative to the probabilistic CRPS forecasting loss. Default: 0.3.}
 
-\item{patience}{Positive integer. Number of consecutive epochs without improvement on the validation CRPS before early stopping is triggered. Default: 15.}
+\item{patience}{Positive integer. Number of consecutive epochs without improvement on the validation CRPS before early stopping is triggered. Default: 61, so the default 60-epoch fit completes all epochs.}
 
 \item{verbose}{Logical. If \code{TRUE}, prints CRPS values for each epoch during training. Default: TRUE.}
 
@@ -69,24 +87,100 @@ temper(
 \item{dates}{Optional \code{Date} vector of the same length as ts. If supplied, fan chart x-axes use calendar dates; otherwise, integer time indices are used. Default: NULL.}
 
 \item{seed}{Optional integer. Used to seed both R and Torch random number generators for reproducibility. Default: 42.}
+
+\item{transform}{One of \code{"returns"} (default), \code{"differences"}, or \code{"levels"}. Returns require all lagged values to be nonzero.}
+
+\item{standardize}{Logical; center and scale transformed observations using the training period only. Default: FALSE for compatibility.}
+
+\item{loss_scale}{Either \code{"transformed"} (default) or \code{"original"}. The latter computes ensemble CRPS on projected levels at each horizon. Reconstruction remains on the model input scale, so \code{lambda_rec} may need retuning.}
+
+\item{distribution}{Forecast distribution: \code{"empirical"} (default)
+for the un-smoothed forest ensemble, or \code{"mixture"}. The empirical
+distribution has no density, so its \code{dfun} returns missing values.}
+
+\item{normalize_loss}{If TRUE, normalize forecasting CRPS and reconstruction
+MSE by scales estimated from the training period. Defaults to FALSE.}
+
+\item{diagnostics}{If TRUE, attach the transformed and projected ensemble
+paths and training scales as a \code{diagnostics} attribute on the result.
+Transformed paths are raw model output; projected paths include post-fit
+shrinkage, volatility scaling and any available calibration.}
+
+\item{leaf_init_scale}{Non-negative standard deviation of initial forest leaf values on the model output scale. Default: 0.01.}
+
+\item{encoder}{Either \code{"autoencoder"} (default) or \code{"direct"},
+which sends flattened lag windows directly to the masked forest and omits
+reconstruction loss. \code{latent_dim} is unused in direct mode.}
+
+\item{predictors}{Optional numeric matrix or numeric data frame with one row
+per observation of \code{ts}, in the same chronological order. Each row
+must contain only values available at that time. The most recent \code{past}
+predictor values are used; future predictor values are never required.
+Columns are standardized using the training input period only. With the
+autoencoder, predictor windows and target windows are reconstructed together.}
+
+\item{shrinkage}{Number between 0 and 1. Shrinks each forecast median toward
+the latest observation while preserving its distribution's deviations from
+the median. One retains the original forecast; zero uses the latest value.
+Select this value using earlier, matured forecast errors, not future data.}
+
+\item{volatility_window}{Optional integer of at least two. If supplied, scale
+forecast deviations from the median by recent return volatility divided by
+full-history return volatility, bounded to [0.5, 2]. The series must have
+nonzero lagged values. NULL disables the adjustment.}
+
+\item{calibration_history}{Optional data frame of previous forecasts with
+columns origin, horizon, actual, median, lower and upper. Origins must index
+the same complete series as calibration_origin. Bounds must use this call's
+alpha and the same model, shrinkage and volatility settings, before
+calibration. Only matured outcomes are used. If supplied,
+calibration_origin must also be supplied. The chosen multiplier rescales
+the entire marginal distribution around its median, and may be zero.
+Coverage is empirical and not guaranteed for dependent data.}
+
+\item{calibration_origin}{Index of the latest available observation in the
+complete series; required when calibration_history is supplied.}
+
+\item{calibration_window}{Maximum number of matured forecasts per horizon.}
+
+\item{calibration_min}{Minimum number of matured forecasts required for an
+interval adjustment. More may be needed for the requested tail probability.}
 }
 \value{
-A named list with four components
+A named list with five components
 \describe{
   \item{`loss`}{A ggplot in which training and validation CRPS are plotted against epoch number, useful for diagnosing over-/under-fitting.}
-  \item{`pred_funs`}{A length-`future` list.  Each element contains four empirical distribution functions (pdf, cdf, icdf, sampler) created by empfun}
+  \item{`pred_funs`}{A length-`future` list. Each element contains density,
+  cumulative distribution, quantile and random sampling functions named
+  `dfun`, `pfun`, `qfun` and `rfun`.}
   \item{`plot`}{A ggplot object showing the historical series, median forecast and predictive interval. A print-ready fan chart.}
   \item{`time_log`}{An object measuring the wall-clock training time.}
+  \item{`path_prediction`}{A function of \code{n} returning an \code{n} by
+  \code{future} matrix of forecast paths on the original series scale.
+  Rows sample complete forest-tree paths uniformly with replacement;
+  columns \code{t1}, \code{t2}, etc. are forecast horizons. The paths
+  include shrinkage, volatility and calibration adjustments. They come
+  from a finite ensemble of at most \code{n_trees} distinct paths, so
+  repeated paths are possible. Use \code{set.seed()} before calling for
+  reproducible sampling. For \code{distribution = "mixture"}, the paths
+  are the underlying adjusted empirical tree paths, not samples from the
+  separately smoothed marginal distributions; the latter do not define a
+  joint distribution across horizons.}
 }
 }
 \description{
 Temper trains and deploys a hybrid forecasting model that couples a temporal auto-encoder (shrinks a sliding window of length `past` into a latent representation of size `latent_dim`) and a masked neural decision forest (an ensemble of `n_trees` soft decision trees of depth `depth`; feature-level dropout is governed by `init_prob` and annealed by a Gumbel–Softmax with parameter `temperature`) and a CRPS loss (Continuous Ranked Probability Score) that blends the probabilistic forecasting error with a reconstruction term (`lambda_rec × MSE`), to yield multi-step probabilistic forecasts and their fan chart. Model weights are optimized with ADAM or other options, optional early stopping.
 
-Implements a probabilistic ensemble time-series forecaster that combines an auto-encoder with a neural decision forest whose split variables are learned through a differentiable feature-mask layer. Functions are written with 'torch' tensors and provide CRPS (Continuous Ranked Probability Scores) training plus mixture-distribution post-processing.
+Implements a probabilistic ensemble time-series forecaster that combines an auto-encoder with a neural decision forest whose split variables are learned through a differentiable feature-mask layer. Functions are written with 'torch' tensors and provide continuous ranked probability score training, empirical or mixture forecast distributions, and optional forecast calibration.
+}
+\details{
+During fitting, Torch CPU threads are limited to at most two and
+  the previous thread setting is restored when the function exits.
 }
 \examples{
+
 .has_working_torch <- function() {
-  if (!requireNamespace("torch", quietly = TRUE)) return(FALSE)
+  if (!requireNamespace("torch", quietly = TRUE) || !torch::torch_is_installed()) return(FALSE)
   tryCatch({
     torch::torch_tensor(1)$item()
     TRUE
@@ -96,12 +190,15 @@ Implements a probabilistic ensemble time-series forecaster that combines an auto
 if (.has_working_torch()) {
 
 set.seed(2025)
-ts <- cumsum(rnorm(250))          # synthetic price series
-fit <- temper(ts, future = 3, past = 20, latent_dim = 5, epochs = 2)
+ts <- 100 + cumsum(rnorm(80))    # synthetic price series
+fit <- temper(ts, future = 3, past = 10, latent_dim = 3,
+              n_trees = 2, depth = 2, epochs = 1, verbose = FALSE)
 
 # 80 \% predictive interval for the 3-step-ahead forecast
-pfun <- fit$pred_funs$t3$pfun
-pred_interval_80 <- c(pfun(0.1), pfun(0.9))
+qfun <- fit$pred_funs$t3$qfun
+pred_interval_80 <- qfun(c(0.1, 0.9))
+set.seed(1)
+paths <- fit$path_prediction(10) # 10 complete three-step paths
 
 # Visual diagnostics
 print(fit$plot)
@@ -118,5 +215,10 @@ Useful links:
 }
 \author{
 \strong{Maintainer}: Giancarlo Vercellino \email{giancarlo.vercellino@gmail.com} [copyright holder]
+
+Authors:
+\itemize{
+  \item Giancarlo Vercellino \email{giancarlo.vercellino@gmail.com} [copyright holder]
+}
 
 }

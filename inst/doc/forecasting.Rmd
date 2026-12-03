@@ -1,0 +1,91 @@
+---
+title: "Forecasting with temper"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Forecasting with temper}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(eval = FALSE)
+```
+
+`temper()` fits a probabilistic time-series model and returns forecast
+functions, plots and sampled paths. This guide uses the package's example
+stock data. The code is shown without running the fit during package builds,
+because fitting requires a working Torch runtime.
+
+## Setup
+
+Install `temper` and its dependencies, including the Torch libraries. See the
+[torch installation guide](https://torch.mlverse.org/docs/articles/installation.html).
+
+```{r}
+library(temper)
+data(dummy_set, package = "temper")
+x <- tail(dummy_set$MSFT.Close, 600)
+```
+
+## Fit a forecast
+
+```{r}
+fit <- temper(x, future = 10, verbose = FALSE)
+print(fit$plot)
+print(fit$loss)
+```
+
+The default model uses 20 past observations, 30 trees and up to 60 training
+epochs. Forecasts default to an empirical distribution of tree predictions.
+The caller selects the training history by choosing `x`. The model uses the
+last observations in `x` as the starting point for the forecast.
+
+Each entry in `fit$pred_funs` describes one future horizon. For example:
+
+```{r}
+step10 <- fit$pred_funs$t10
+step10$qfun(c(0.1, 0.5, 0.9))  # quantiles on the original series scale
+step10$pfun(100)                  # probability at or below 100
+step10$rfun(100)                  # 100 random draws at horizon 10
+```
+
+An empirical distribution has no density, so its `dfun()` returns missing
+values. Set `distribution = "mixture"` when smoothed marginal distributions
+are needed. See `?temper` for model settings and return values.
+
+## Sample complete paths
+
+```{r}
+set.seed(123)
+paths <- fit$path_prediction(100)
+dim(paths)                        # 100 paths by 10 forecast horizons
+paths[1, ]                        # one complete path on the original scale
+```
+
+The sampler draws entire tree paths uniformly with replacement, preserving each
+tree's dependence across horizons. It can repeat paths: the underlying finite
+ensemble contains at most `n_trees` distinct paths. Sampling does not simulate
+new trees. Forecast adjustments, when enabled, are reflected in the paths.
+
+With `distribution = "mixture"`, path samples are still the underlying
+adjusted empirical tree paths. The separately smoothed marginal distributions
+in `pred_funs` do not define a joint distribution across horizons.
+
+## Settings and diagnostics
+
+`transform` controls whether the model trains on returns, differences or levels;
+the default is returns. Forecast outputs are converted back to the original
+series scale. Returns require nonzero lagged observations. You can optionally
+supply time-aligned predictors or choose `encoder = "direct"`.
+
+```{r}
+fit <- temper(x, future = 10, transform = "differences",
+              diagnostics = TRUE, verbose = FALSE)
+details <- attr(fit, "diagnostics")
+dim(details$projected_paths)      # tree paths by horizon
+```
+
+Optional shrinkage, volatility scaling and calibration are described in
+`?temper`. Select their settings using earlier, matured observations, and
+assess forecasts on later data not used for fitting or tuning. These options
+are not guarantees of accuracy or coverage.
